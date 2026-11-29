@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { FiArrowUpRight, FiPlay } from "react-icons/fi";
+import VideoDialog from "@/components/ui/VideoDialog";
 import { CATEGORIES, type Project, type ProjectShape } from "@/lib/projects";
 import { useVideoPreview } from "@/hooks/useVideoPreview";
 
@@ -38,34 +39,59 @@ function PlaceholderArt({ index }: { index: number }) {
   );
 }
 
-export default function ProjectCard({ project, index }: { project: Project; index: number }) {
+export default function ProjectCard({
+  project,
+  index,
+}: {
+  project: Project;
+  index: number;
+}) {
   const cardRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
 
+  const [posterSrc, setPosterSrc] = useState(project.poster);
+  const [videoOpen, setVideoOpen] = useState(false);
+
   const category = CATEGORIES.find((item) => item.id === project.category);
   const isVideo = project.media === "video";
+  const isYouTube = Boolean(project.youtubeId);
 
   useVideoPreview(cardRef, videoRef, Boolean(project.preview));
 
-  // A "View" bubble follows the cursor (mouse only)
+  // A "View" or "Play" bubble follows the cursor (mouse only)
   useEffect(() => {
     const card = cardRef.current;
     const bubble = bubbleRef.current;
     if (!card || !bubble) return;
 
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const finePointer = window.matchMedia(
+      "(hover: hover) and (pointer: fine)",
+    ).matches;
     if (reduce || !finePointer) return;
 
     gsap.set(bubble, { autoAlpha: 1, xPercent: -50, yPercent: -50, scale: 0 });
-    const moveX = gsap.quickTo(bubble, "x", { duration: 0.5, ease: "power3.out" });
-    const moveY = gsap.quickTo(bubble, "y", { duration: 0.5, ease: "power3.out" });
+    const moveX = gsap.quickTo(bubble, "x", {
+      duration: 0.5,
+      ease: "power3.out",
+    });
+    const moveY = gsap.quickTo(bubble, "y", {
+      duration: 0.5,
+      ease: "power3.out",
+    });
 
     const onEnter = (e: PointerEvent) => {
       const rect = card.getBoundingClientRect();
       gsap.set(bubble, { x: e.clientX - rect.left, y: e.clientY - rect.top });
-      gsap.to(bubble, { scale: 1, duration: 0.45, ease: "back.out(2)", overwrite: "auto" });
+      gsap.to(bubble, {
+        scale: 1,
+        duration: 0.45,
+        ease: "back.out(2)",
+        overwrite: "auto",
+      });
     };
     const onMove = (e: PointerEvent) => {
       const rect = card.getBoundingClientRect();
@@ -73,7 +99,12 @@ export default function ProjectCard({ project, index }: { project: Project; inde
       moveY(e.clientY - rect.top);
     };
     const onLeave = () => {
-      gsap.to(bubble, { scale: 0, duration: 0.3, ease: "power2.in", overwrite: "auto" });
+      gsap.to(bubble, {
+        scale: 0,
+        duration: 0.3,
+        ease: "power2.in",
+        overwrite: "auto",
+      });
     };
 
     card.addEventListener("pointerenter", onEnter);
@@ -102,13 +133,33 @@ export default function ProjectCard({ project, index }: { project: Project; inde
         {/* Media: slow parallax on the outer layer, hover zoom on the inner one */}
         <div data-media className="absolute inset-x-0 -inset-y-[8%]">
           <div className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105">
-            {project.poster ? (
+            {posterSrc ? (
               <Image
-                src={project.poster}
+                src={posterSrc}
                 alt=""
                 fill
+                unoptimized={posterSrc.startsWith("http")}
                 sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                 className="object-cover"
+                onLoad={(event) => {
+                  // YouTube answers a missing HD thumbnail with a tiny grey image
+                  const image = event.currentTarget;
+                  if (
+                    image.naturalWidth <= 120 &&
+                    project.posterFallback &&
+                    posterSrc !== project.posterFallback
+                  ) {
+                    setPosterSrc(project.posterFallback);
+                  }
+                }}
+                onError={() => {
+                  if (
+                    project.posterFallback &&
+                    posterSrc !== project.posterFallback
+                  ) {
+                    setPosterSrc(project.posterFallback);
+                  }
+                }}
               />
             ) : (
               <PlaceholderArt index={index} />
@@ -143,32 +194,56 @@ export default function ProjectCard({ project, index }: { project: Project; inde
             aria-hidden="true"
             className="grid size-10 place-items-center rounded-full border border-white/25 bg-black/30 text-base text-white backdrop-blur-md transition-colors duration-300 group-hover:border-volt group-hover:bg-volt group-hover:text-ink"
           >
-            {isVideo ? <FiPlay className="ml-0.5 fill-current" /> : <FiArrowUpRight />}
+            {isVideo ? (
+              <FiPlay className="ml-0.5 fill-current" />
+            ) : (
+              <FiArrowUpRight />
+            )}
           </span>
         </div>
 
         <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{project.title}</h3>
+          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {project.title}
+          </h3>
           <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-white/70">
             {project.description}
           </p>
         </div>
 
-        {/* The whole card is one link */}
-        <Link
-          href={`/projects/${project.slug}`}
-          aria-label={project.title}
-          className="absolute inset-0 z-10 focus-visible:outline-none"
-        />
+        {/* The whole card is one control: a video opens the player, other work opens its page */}
+        {isYouTube ? (
+          <button
+            type="button"
+            onClick={() => setVideoOpen(true)}
+            aria-haspopup="dialog"
+            aria-label={`Play ${project.title}`}
+            className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none"
+          />
+        ) : (
+          <Link
+            href={`/projects/${project.slug}`}
+            aria-label={project.title}
+            className="absolute inset-0 z-10 focus-visible:outline-none"
+          />
+        )}
 
         <span
           ref={bubbleRef}
           aria-hidden="true"
           className="pointer-events-none invisible absolute left-0 top-0 z-20 grid size-24 place-items-center rounded-full bg-volt text-sm font-semibold text-ink"
         >
-          View
+          {isYouTube ? "Play" : "View"}
         </span>
       </article>
+
+      {isYouTube && (
+        <VideoDialog
+          project={project}
+          open={videoOpen}
+          onClose={() => setVideoOpen(false)}
+        />
+      )}
     </li>
   );
 }
