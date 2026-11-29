@@ -62,6 +62,11 @@ export default function VideoDialog({ project, open, onClose }: Props) {
 
   if (!project.youtubeId) return null;
 
+  const vertical = Boolean(project.vertical);
+  const watchUrl = vertical
+    ? `https://www.youtube.com/shorts/${project.youtubeId}`
+    : `https://youtu.be/${project.youtubeId}`;
+
   return (
     <dialog
       ref={dialogRef}
@@ -94,7 +99,14 @@ export default function VideoDialog({ project, open, onClose }: Props) {
           </button>
         </div>
 
-        <div className="relative aspect-video overflow-hidden rounded-2xl bg-ink ring-1 ring-white/10">
+        {/* A vertical video gets a vertical player, sized to fit the screen height */}
+        <div
+          className={`relative overflow-hidden rounded-2xl bg-ink ring-1 ring-white/10 ${
+            vertical
+              ? "mx-auto aspect-[9/16] w-[min(100%,calc(min(68svh,38rem)*9/16))]"
+              : "aspect-video"
+          }`}
+        >
           {/* The player only exists while the dialog is open, so nothing loads from YouTube until a click */}
           {open && (
             <iframe
@@ -127,7 +139,7 @@ export default function VideoDialog({ project, open, onClose }: Props) {
           </div>
 
           <a
-            href={`https://youtu.be/${project.youtubeId}`}
+            href={watchUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex shrink-0 items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-medium text-white transition-colors duration-300 hover:border-volt hover:text-volt focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-volt"

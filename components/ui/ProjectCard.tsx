@@ -14,6 +14,7 @@ const SHAPES: Record<ProjectShape, string> = {
   square: "aspect-square",
   landscape: "aspect-[4/3]",
   wide: "aspect-video",
+  tall: "aspect-[9/16]",
 };
 
 // Stand-in artwork until the real poster arrives
@@ -46,7 +47,7 @@ export default function ProjectCard({
   project: Project;
   index: number;
 }) {
-  const cardRef = useRef<HTMLElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
 
@@ -57,13 +58,13 @@ export default function ProjectCard({
   const isVideo = project.media === "video";
   const isYouTube = Boolean(project.youtubeId);
 
-  useVideoPreview(cardRef, videoRef, Boolean(project.preview));
+  useVideoPreview(frameRef, videoRef, Boolean(project.preview));
 
-  // A "View" or "Play" bubble follows the cursor (mouse only)
+  // A "View" or "Play" bubble follows the cursor over the image (mouse only)
   useEffect(() => {
-    const card = cardRef.current;
+    const frame = frameRef.current;
     const bubble = bubbleRef.current;
-    if (!card || !bubble) return;
+    if (!frame || !bubble) return;
 
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -84,7 +85,7 @@ export default function ProjectCard({
     });
 
     const onEnter = (e: PointerEvent) => {
-      const rect = card.getBoundingClientRect();
+      const rect = frame.getBoundingClientRect();
       gsap.set(bubble, { x: e.clientX - rect.left, y: e.clientY - rect.top });
       gsap.to(bubble, {
         scale: 1,
@@ -94,7 +95,7 @@ export default function ProjectCard({
       });
     };
     const onMove = (e: PointerEvent) => {
-      const rect = card.getBoundingClientRect();
+      const rect = frame.getBoundingClientRect();
       moveX(e.clientX - rect.left);
       moveY(e.clientY - rect.top);
     };
@@ -107,14 +108,14 @@ export default function ProjectCard({
       });
     };
 
-    card.addEventListener("pointerenter", onEnter);
-    card.addEventListener("pointermove", onMove);
-    card.addEventListener("pointerleave", onLeave);
+    frame.addEventListener("pointerenter", onEnter);
+    frame.addEventListener("pointermove", onMove);
+    frame.addEventListener("pointerleave", onLeave);
 
     return () => {
-      card.removeEventListener("pointerenter", onEnter);
-      card.removeEventListener("pointermove", onMove);
-      card.removeEventListener("pointerleave", onLeave);
+      frame.removeEventListener("pointerenter", onEnter);
+      frame.removeEventListener("pointermove", onMove);
+      frame.removeEventListener("pointerleave", onLeave);
       gsap.killTweensOf(bubble);
     };
   }, []);
@@ -124,89 +125,102 @@ export default function ProjectCard({
       data-flip-id={project.slug}
       data-card
       data-category={project.category}
-      className="mb-4 break-inside-avoid opacity-0 sm:mb-6"
+      className="mb-8 break-inside-avoid opacity-0 sm:mb-10"
     >
-      <article
-        ref={cardRef}
-        className={`group relative isolate overflow-hidden rounded-[1.75rem] bg-graphite has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-volt ${SHAPES[project.shape]}`}
-      >
-        {/* Media: slow parallax on the outer layer, hover zoom on the inner one */}
-        <div data-media className="absolute inset-x-0 -inset-y-[8%]">
-          <div className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105">
-            {posterSrc ? (
-              <Image
-                src={posterSrc}
-                alt=""
-                fill
-                unoptimized={posterSrc.startsWith("http")}
-                sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                className="object-cover"
-                onLoad={(event) => {
-                  // YouTube answers a missing HD thumbnail with a tiny grey image
-                  const image = event.currentTarget;
-                  if (
-                    image.naturalWidth <= 120 &&
-                    project.posterFallback &&
-                    posterSrc !== project.posterFallback
-                  ) {
-                    setPosterSrc(project.posterFallback);
-                  }
-                }}
-                onError={() => {
-                  if (
-                    project.posterFallback &&
-                    posterSrc !== project.posterFallback
-                  ) {
-                    setPosterSrc(project.posterFallback);
-                  }
-                }}
-              />
-            ) : (
-              <PlaceholderArt index={index} />
-            )}
-
-            {project.preview && (
-              <video
-                ref={videoRef}
-                src={project.preview}
-                poster={project.poster}
-                muted
-                loop
-                playsInline
-                preload="none"
-                aria-hidden="true"
-                className="absolute inset-0 size-full object-cover"
-              />
-            )}
-          </div>
-        </div>
-
+      <article className="group relative isolate rounded-[1.75rem] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-volt">
+        {/* The image: only a small tag and a play badge sit on top of it */}
         <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(to_top,rgba(0,0,0,0.78),transparent_58%)]"
-        />
+          ref={frameRef}
+          className={`relative overflow-hidden rounded-[1.75rem] bg-graphite ${SHAPES[project.shape]}`}
+        >
+          {/* Media: slow parallax on the outer layer, hover zoom on the inner one */}
+          <div data-media className="absolute inset-x-0 -inset-y-[8%]">
+            <div className="absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105">
+              {posterSrc ? (
+                <Image
+                  src={posterSrc}
+                  alt=""
+                  fill
+                  unoptimized={posterSrc.startsWith("http")}
+                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                  className="object-cover"
+                  onLoad={(event) => {
+                    // YouTube answers a missing HD thumbnail with a tiny grey image
+                    const image = event.currentTarget;
+                    if (
+                      image.naturalWidth <= 120 &&
+                      project.posterFallback &&
+                      posterSrc !== project.posterFallback
+                    ) {
+                      setPosterSrc(project.posterFallback);
+                    }
+                  }}
+                  onError={() => {
+                    if (
+                      project.posterFallback &&
+                      posterSrc !== project.posterFallback
+                    ) {
+                      setPosterSrc(project.posterFallback);
+                    }
+                  }}
+                />
+              ) : (
+                <PlaceholderArt index={index} />
+              )}
 
-        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-4 sm:p-5">
-          <span className="rounded-full border border-white/20 bg-black/40 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-white backdrop-blur-md">
-            {category?.label}
-          </span>
-          <span
+              {project.preview && (
+                <video
+                  ref={videoRef}
+                  src={project.preview}
+                  poster={project.poster}
+                  muted
+                  loop
+                  playsInline
+                  preload="none"
+                  aria-hidden="true"
+                  className="absolute inset-0 size-full object-cover"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* A soft shade at the top keeps the tag readable on any thumbnail */}
+          <div
             aria-hidden="true"
-            className="grid size-10 place-items-center rounded-full border border-white/25 bg-black/30 text-base text-white backdrop-blur-md transition-colors duration-300 group-hover:border-volt group-hover:bg-volt group-hover:text-ink"
+            className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.5),transparent_32%)]"
+          />
+
+          <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3 sm:p-4">
+            <span className="rounded-full border border-white/20 bg-black/45 px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.12em] text-white backdrop-blur-md sm:text-[11px]">
+              {category?.label}
+            </span>
+            <span
+              aria-hidden="true"
+              className="grid size-9 place-items-center rounded-full border border-white/25 bg-black/35 text-sm text-white backdrop-blur-md transition-colors duration-300 group-hover:border-volt group-hover:bg-volt group-hover:text-ink sm:size-10 sm:text-base"
+            >
+              {isVideo ? (
+                <FiPlay className="ml-0.5 fill-current" />
+              ) : (
+                <FiArrowUpRight />
+              )}
+            </span>
+          </div>
+
+          <span
+            ref={bubbleRef}
+            aria-hidden="true"
+            className="pointer-events-none invisible absolute left-0 top-0 z-20 grid size-24 place-items-center rounded-full bg-volt text-sm font-semibold text-ink"
           >
-            {isVideo ? (
-              <FiPlay className="ml-0.5 fill-current" />
-            ) : (
-              <FiArrowUpRight />
-            )}
+            {isYouTube ? "Play" : "View"}
           </span>
         </div>
 
-        <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6">
-          <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">
+        {/* The caption sits below the image, so it never fights the thumbnail */}
+        <div className="px-1 pt-4 sm:pt-5">
+          <h3 className="text-lg font-semibold leading-snug tracking-tight transition-colors duration-300 group-hover:text-volt sm:text-xl">
             {project.title}
           </h3>
-          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-white/70">
+          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-white/65">
             {project.description}
           </p>
         </div>
@@ -218,23 +232,15 @@ export default function ProjectCard({
             onClick={() => setVideoOpen(true)}
             aria-haspopup="dialog"
             aria-label={`Play ${project.title}`}
-            className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-none"
+            className="absolute inset-0 z-10 cursor-pointer rounded-[1.75rem] focus-visible:outline-none"
           />
         ) : (
           <Link
             href={`/projects/${project.slug}`}
             aria-label={project.title}
-            className="absolute inset-0 z-10 focus-visible:outline-none"
+            className="absolute inset-0 z-10 rounded-[1.75rem] focus-visible:outline-none"
           />
         )}
-
-        <span
-          ref={bubbleRef}
-          aria-hidden="true"
-          className="pointer-events-none invisible absolute left-0 top-0 z-20 grid size-24 place-items-center rounded-full bg-volt text-sm font-semibold text-ink"
-        >
-          {isYouTube ? "Play" : "View"}
-        </span>
       </article>
 
       {isYouTube && (
