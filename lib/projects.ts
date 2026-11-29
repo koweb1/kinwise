@@ -80,11 +80,10 @@ export const PROJECTS: Project[] = [
     media: "video",
     shape: "tall",
     vertical: true,
-    youtubeId: "aGxaj2k-ORA",
-    ...youtubeThumbnails("aGxaj2k-ORA"),
+    youtubeId: "OsbnDst-Blo",
+    ...youtubeThumbnails("OsbnDst-Blo"),
     featured: true,
   },
-
   // Placeholders: replace each one with real work as it arrives
   {
     slug: "project-01",
